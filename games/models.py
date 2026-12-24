@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils.text import slugify
 import unicodedata
 
 def normalize_string(value):
@@ -11,7 +12,7 @@ def normalize_string(value):
 class BaseModel(models.Model):
     name = models.CharField(max_length=150)
     normalized_name = models.CharField(max_length=150, unique=True, editable=False)
-    slug = models.SlugField(max_length=160, unique=True)
+    slug = models.SlugField(max_length=160, unique=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -20,10 +21,14 @@ class BaseModel(models.Model):
 
     def save(self, *args, **kwargs):
         self.normalized_name = normalize_string(self.name)
+        if not self.slug:
+            self.slug = slugify(self.normalized_name)
+
         update_fields = kwargs.get('update_fields')
-        if update_fields is not None:
-            kwargs['update_fields'] = {*update_fields, "normalized_name"}
-        super().save(*args, *kwargs)
+        if update_fields is not None and 'name' in update_fields:
+            kwargs['update_fields'] = {*update_fields, "normalized_name", "slug"}
+
+        super().save(*args, **kwargs)
 
 class Company(BaseModel):
     class Meta:
