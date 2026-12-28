@@ -83,7 +83,7 @@ class Game(models.Model):
             self.slug = slugify(self.normalized_title)
 
         update_fields = kwargs.get('update_fields')
-        if update_fields is not None and 'name' in update_fields:
+        if update_fields is not None and 'title' in update_fields:
             kwargs['update_fields'] = {*update_fields, "normalized_title"}
 
         super().save(**args, **kwargs)
