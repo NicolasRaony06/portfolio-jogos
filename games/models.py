@@ -77,6 +77,17 @@ class Game(models.Model):
         verbose_name = "Game"
         verbose_name_plural = "Games"
 
+    def save(self, *args, **kwargs):
+        self.normalized_title = normalize_string(self.title)
+        if not self.slug:
+            self.slug = slugify(self.normalized_title)
+
+        update_fields = kwargs.get('update_fields')
+        if update_fields is not None and 'name' in update_fields:
+            kwargs['update_fields'] = {*update_fields, "normalized_title"}
+
+        super().save(**args, **kwargs)
+
     def __str__(self):
         return self.title
 
@@ -93,7 +104,7 @@ class GameCredit(models.Model):
     class Meta:
         verbose_name = "Game credit"
         verbose_name_plural = "Game credits"
-        
+
         constraints = [
             models.UniqueConstraint(
                 fields=['game', 'company', 'role'],
