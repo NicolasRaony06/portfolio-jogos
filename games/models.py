@@ -45,3 +45,58 @@ class Franchise(BaseModel):
 
     def __str__(self):
         return self.name
+
+class Game(models.Model):
+    class Content(models.TextChoices):
+        GAME = "GAME", "Jogo"
+        EXPANSION = "EXPANSION", "Expansão"
+        MODE = "MODE", "Modo"
+        COLLECTION = "COLLECTION", "Coleção"
+
+    class Status(models.TextChoices):
+        UNKNOWN = "UNKNOWN", "Não definido"
+        PLAYING = "PLAYING", "Jogando"
+        COMPLETED = "COMPLETED", "Concluído"
+        PAUSED = "PAUSED", "Pausado"
+        DROPPED = "DROPPED", "Abandonado"
+        PLAYED = "PLAYED", "Jogado"
+
+    title = models.CharField(max_length=200)
+    normalized_title = models.CharField(max_length=200, unique=True, editable=False)
+    slug = models.SlugField(max_length=200, unique=True, editable=False)
+    description = models.TextField(null=True, blank=True)
+    content_type = models.CharField(max_length=10, choices=Content)
+    status = models.CharField(max_length=9, choices=Status, default=Status.UNKNOWN)
+    franchise = models.ForeignKey('Franchise', related_name='games', on_delete=models.PROTECT, null=True, blank=True)
+    parent = models.ForeignKey('Game', related_name='parent_game', on_delete=models.PROTECT, null=True, blank=True)
+    companies = models.ManyToManyField('Company', related_name='games', through='GameCredit')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Game"
+        verbose_name_plural = "Games"
+
+    def __str__(self):
+        return self.title
+
+class GameCredit(models.Model):
+    class Role(models.TextChoices):
+        DEVELOPER = "DEVELOPER", "Desenvolvedora"
+        PUBLISHER = "PUBLISHER", "Publicadora"
+        UNSPECIFIED = "UNSPECIFIED", "Não confirmado"
+
+    game = models.ForeignKey('Game', on_delete=models.CASCADE)
+    company = models.ForeignKey('Company', on_delete=models.CASCADE)
+    role = models.CharField(max_length=11, choices=Role)
+
+    class Meta:
+        verbose_name = "Game credit"
+        verbose_name_plural = "Game credits"
+        
+        constraints = [
+            models.UniqueConstraint(
+                fields=['game', 'company', 'role'],
+                name="unique_game_credit"
+            )
+        ]
