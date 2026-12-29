@@ -26,7 +26,7 @@ class BaseModel(models.Model):
 
         update_fields = kwargs.get('update_fields')
         if update_fields is not None and 'name' in update_fields:
-            kwargs['update_fields'] = {*update_fields, "normalized_name", "slug"}
+            kwargs['update_fields'] = {*update_fields, "normalized_name"}
 
         super().save(*args, **kwargs)
 
