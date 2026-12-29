@@ -68,7 +68,7 @@ class Game(models.Model):
     content_type = models.CharField(max_length=10, choices=Content)
     status = models.CharField(max_length=9, choices=Status, default=Status.UNKNOWN)
     franchise = models.ForeignKey('Franchise', related_name='games', on_delete=models.PROTECT, null=True, blank=True)
-    parent = models.ForeignKey('Game', related_name='parent_game', on_delete=models.PROTECT, null=True, blank=True)
+    parent = models.ForeignKey('Game', related_name='children', on_delete=models.PROTECT, null=True, blank=True)
     companies = models.ManyToManyField('Company', related_name='games', through='GameCredit')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
