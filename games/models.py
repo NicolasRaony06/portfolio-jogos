@@ -86,7 +86,7 @@ class Game(models.Model):
         if update_fields is not None and 'title' in update_fields:
             kwargs['update_fields'] = {*update_fields, "normalized_title"}
 
-        super().save(**args, **kwargs)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.title
