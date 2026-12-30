@@ -1,5 +1,7 @@
 from django.db import models
+from django.core.exceptions import ValidationError
 from django.utils.text import slugify
+from django.utils.translation import gettext_lazy as _
 import unicodedata
 
 def normalize_string(value):
@@ -73,9 +75,49 @@ class Game(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    ALLOWED_PARENTS = {
+        Content.GAME: {Content.COLLECTION},
+        Content.EXPANSION: {Content.GAME},
+        Content.MODE: {Content.GAME},
+        Content.COLLECTION: set()
+    }
+
     class Meta:
         verbose_name = "Game"
         verbose_name_plural = "Games"
+
+    def clean(self):
+        if self.parent is not None:
+            if self.pk and self.parent_id == self.pk:
+                raise ValidationError({
+                    'parent': ValidationError(
+                        _("%(content_type)s não pode se autorreferenciar como pai."),
+                        params={'content_type': self.content_type}
+                    )
+                })
+            
+            if self.parent.content_type not in self.ALLOWED_PARENTS.get(self.content_type, set()):
+                raise ValidationError({
+                    'parent': ValidationError(
+                        _("%(content_type)s não pode ter um pai do tipo %(parent_type)s."),
+                        params={'content_type': self.content_type, 'parent_type': self.parent.content_type}
+                    )
+                })
+            
+            if self.pk:
+                current = self.parent
+                visited = set()
+                while current is not None:
+                    if current.pk == self.pk:
+                        raise ValidationError(
+                            {'parent': _("Não é permitido criar um ciclo na hierarquia.")}
+                        )
+                    if current.pk in visited:
+                        break
+                    visited.add(current.pk)
+                    current = current.parent
+
+        return super().clean()
 
     def save(self, *args, **kwargs):
         self.normalized_title = normalize_string(self.title)
