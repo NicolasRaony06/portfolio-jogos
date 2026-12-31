@@ -173,3 +173,78 @@ class GameCreditModelBehaviorTest(TestCase):
 
         self.game.delete()
         self.assertFalse(GameCredit.objects.filter(pk=game_credit.pk).exists())
+
+class GameHierarchyBehaviorTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.game = Game.objects.create(title="The Sims 4", content_type=Game.Content.GAME)
+        cls.expansion = Game.objects.create(title="Toddlers", content_type=Game.Content.EXPANSION)
+        cls.mode = Game.objects.create(title="Battle Royale", content_type=Game.Content.MODE)
+
+    def setUp(self):
+        self.game.refresh_from_db()
+        self.expansion.refresh_from_db()
+        self.mode.refresh_from_db()
+
+    def test_game_without_parent(self):
+        self.assertIsNone(self.game.parent)
+        self.assertIsNotNone(self.game.pk)
+
+    def test_valid_expansion_parent(self):
+        self.expansion.parent = self.game
+        self.expansion.full_clean()
+        self.expansion.save()
+
+        self.assertEqual(self.game, self.expansion.parent)
+        self.assertIn(self.expansion, self.game.children.all())
+
+    def test_invalid_mode_parent(self):
+        self.mode.parent = self.expansion
+
+        with self.assertRaises(ValidationError):
+            self.mode.full_clean()
+
+    def test_self_parent(self):
+        self.game.parent = self.game
+
+        with self.assertRaises(ValidationError):
+            self.game.full_clean()
+
+    def test_hierarchy_cycle(self):
+        self.game.parent = self.expansion
+        self.game.save()
+
+        self.expansion.parent = self.game
+        with self.assertRaises(ValidationError) as cm:
+            self.expansion.full_clean()
+        self.assertIn("ciclo", cm.exception.message_dict['parent'][0])
+
+    def test_invalid_parent_change(self):
+        self.expansion.parent = self.game
+        self.expansion.full_clean()
+        self.expansion.save()
+
+        self.expansion.parent = self.mode
+
+        with self.assertRaises(ValidationError):
+            self.expansion.full_clean()
+
+    def test_invalid_type_change_with_parent(self):
+        self.mode.parent = self.game
+        self.mode.full_clean()
+        self.mode.save()
+
+        self.mode.content_type = Game.Content.GAME
+
+        with self.assertRaises(ValidationError):
+            self.mode.full_clean()
+
+    def test_invalid_type_change_with_children(self):
+        self.mode.parent = self.game
+        self.mode.full_clean()
+        self.mode.save()
+
+        self.game.content_type = Game.Content.MODE
+
+        with self.assertRaises(ValidationError):
+            self.game.full_clean()
