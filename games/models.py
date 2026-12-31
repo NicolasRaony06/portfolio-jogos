@@ -87,15 +87,17 @@ class Game(models.Model):
         verbose_name_plural = "Games"
 
     def clean(self):
+        if self.pk:
+            old_content_type = Game.objects.filter(pk=self.pk).values_list('content_type', flat=True).first()
+            if old_content_type is not None and self.content_type != old_content_type:
+                if self.children.exists() or self.parent is not None:
+                    raise ValidationError({
+                        'content_type': ValidationError(
+                            _("Não é possível alterar o tipo de conteúdo enquanto houver um pai ou itens filhos vinculados."),
+                        )
+                    })
+
         if self.parent is not None:
-            if self.pk and self.parent_id == self.pk:
-                raise ValidationError({
-                    'parent': ValidationError(
-                        _("%(content_type)s não pode se autorreferenciar como pai."),
-                        params={'content_type': self.content_type}
-                    )
-                })
-            
             if self.parent.content_type not in self.ALLOWED_PARENTS.get(self.content_type, set()):
                 raise ValidationError({
                     'parent': ValidationError(
@@ -103,8 +105,16 @@ class Game(models.Model):
                         params={'content_type': self.content_type, 'parent_type': self.parent.content_type}
                     )
                 })
-            
+   
             if self.pk:
+                if self.parent_id == self.pk:
+                    raise ValidationError({
+                        'parent': ValidationError(
+                            _("%(content_type)s não pode se autorreferenciar como pai."),
+                            params={'content_type': self.content_type}
+                        )
+                    })
+
                 current = self.parent
                 visited = set()
                 while current is not None:
